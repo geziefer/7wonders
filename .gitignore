@@ -1,0 +1,14 @@
+# Rust build artifacts
+/target/
+
+# Simulation output / accumulated stats (regenerable)
+results.json
+*.results.json
+/tmp/
+
+# Editor / OS cruft
+.DS_Store
+*.swp
+*~
+.idea/
+.vscode/
