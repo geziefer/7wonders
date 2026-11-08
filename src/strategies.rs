@@ -66,6 +66,31 @@ where
     best
 }
 
+/// Fallback: ANY affordable die mark, so a policy never wastes a turn on
+/// 3-coins when something is markable. Prefers higher points then cheaper cost.
+/// Excludes the yellow money face (that's a deliberate choice, not a fallback).
+pub fn any_affordable_die(ctx: &Ctx) -> Option<Action> {
+    let mut best: Option<(f64, usize, Target)> = None;
+    for (slot, r) in ctx.pool.iter().enumerate() {
+        if !die_usable(ctx.me, r.kind) {
+            continue;
+        }
+        for c in &candidates(ctx.me, ctx.snap_opp, r) {
+            if matches!(c.target, Target::None) {
+                continue; // skip yellow-money as a "mark"
+            }
+            if total_cost(ctx.me, r, c.cost) > ctx.me.coins {
+                continue;
+            }
+            let score = c.points as f64 * 10.0 - total_cost(ctx.me, r, c.cost) as f64;
+            if best.as_ref().map_or(true, |&(b, _, _)| score > b) {
+                best = Some((score, slot, c.target));
+            }
+        }
+    }
+    best.map(|(_, slot, target)| Action::UseDie { slot, target })
+}
+
 // =====================================================================
 // Strategy A — Builder
 // =====================================================================
@@ -100,58 +125,75 @@ impl Builder {
         my_completed < 2 || ahead <= 25
     }
 
-    /// Core value function for Builder: maximize points, with early-game
-    /// priorities for resources, green-2money, white activation, and blue.
+    /// Core value function for Builder. Priorities (high to low):
+    ///  - acquire ~4-5 resources early (enables affordable white activation)
+    ///  - green 2-money reward early (money engine)
+    ///  - green row1 → white activation once ~4 resources are in
+    ///  - use white dice (color spaces + double moves) once active
+    ///  - blue focus (cheap, high points, race the +3)
+    ///  - points everywhere else; never pass if any useful mark exists
     fn value(&self, ctx: &Ctx, c: &Cand, r: &Rolled) -> Option<f64> {
         let p = ctx.me;
-        let early = ctx.round <= 8;
+        let early = ctx.round <= 10;
+        let res = p.resource_count();
 
-        // Never complete a 3rd area if holding: block marks that would complete
-        // an uncompleted countable area when that would be our 3rd.
+        // Hold: don't complete a 3rd countable area prematurely (save the burst
+        // for the end). Blocks only the mark that would be our 3rd completion.
         if self.should_hold(ctx) && c.area != NO_AREA {
             if would_complete(p, c) && p.completed_area_count() >= 2 {
                 return None;
             }
         }
-        // Never close wonder here (Builder builds wonder only at the very end,
-        // handled by choose_action preferring non-wonder). Wonder is not a die.
 
         let mut v = 0.0f64;
 
-        // Base: points.
+        // Base: immediate points.
         v += c.points as f64 * 10.0;
 
-        // Resource acquisition priority early until target.
-        if c.is_resource && p.resource_count() < self.res_target {
-            v += if early { 120.0 } else { 40.0 };
+        // --- resources: need ~4-5 early to afford the white engine ---
+        if c.is_resource && res < self.res_target {
+            v += if res < 4 { 160.0 } else if early { 90.0 } else { 30.0 };
         }
 
-        // Green priorities: 2-money space and white activation (row1).
+        // --- green / white engine ---
         if let Target::GreenSpace(row, col) = c.target {
             if row == 1 && col == 0 {
-                v += 60.0; // 2-money-per-color
+                v += 120.0; // 2-money-per-color reward: grab early
             }
             if row == 0 {
-                v += 35.0; // push row1 toward white activation
-            }
-            if row == 0 && col == 2 {
-                v += 50.0; // activate white
+                // row1 leads to white activation. Spaces 1-2 are cheap set-up;
+                // the cost-6 activation (col2) only once we have ~4 resources.
+                if col < 2 {
+                    v += 70.0;
+                } else if res >= 4 {
+                    v += 200.0; // activate white — essential, now affordable
+                } else {
+                    v += 0.0; // not yet; don't force the cost-6 while poor
+                }
             }
         }
 
-        // Blue focus: boost blue marks, especially toward completing first.
+        // --- use white dice once active: color spaces trigger double moves ---
+        if matches!(c.target, Target::WhiteColor(_)) {
+            v += 150.0; // white color space + free double move = strong
+        }
+        if matches!(c.target, Target::WhiteMult) {
+            v += 90.0; // multiplier spaces make white score at all
+        }
+
+        // --- blue focus ---
         if c.area == AREA_BLUE {
-            v += 25.0;
+            v += 40.0;
             let remaining = 8 - p.blue_count();
             if remaining <= 3 {
-                v += 20.0; // push to finish blue for +3
+                v += 35.0; // push to finish blue first for +3
             }
         }
 
-        // Cheap marks preferred (less coin burn) — small tie-break on cost.
-        v -= total_cost(p, r, c.cost) as f64 * 1.5;
+        // Prefer cheaper marks (coin hygiene), mild.
+        v -= total_cost(p, r, c.cost) as f64 * 1.2;
 
-        // Slight penalty for high compartment when coins are low.
+        // When coins are low, avoid high-compartment dice.
         if p.coins < 4 {
             v -= die_pick_cost(p, r) as f64 * 2.0;
         }
@@ -162,23 +204,20 @@ impl Builder {
 
 impl Strategy for Builder {
     fn choose_action(&mut self, ctx: &Ctx) -> Action {
-        // Final round: try the biggest single-mark; also consider wonder close.
-        // Normal: prefer best die action; only build wonder at end or if it
-        // doesn't complete the wonder prematurely.
-
-        // Option 1: best die action per value fn.
         let die = best_die_action(ctx, |c, r, _p| self.value(ctx, c, r));
 
-        // Option 2: build wonder — Builder avoids closing wonder until end.
         let can_build_wonder = ctx.me.wonder < 3 && {
             let ws = ctx.me.board.wonders[ctx.me.wonder as usize];
             affordable(ctx.me, ws.cost)
         };
         let build_is_final_close = ctx.me.wonder == 2; // would close wonder area
+
+        // Builder builds wonder #1 and #2 early whenever there is no good die
+        // move (they bring resources/coins/marks and prepare the end), but
+        // HOLDS wonder #3 for the very end.
         let want_wonder = if ctx.is_last_round {
-            can_build_wonder // in last round, close wonder for points + cascade
+            can_build_wonder // last round: close wonder for points + cascade
         } else {
-            // build early wonder spaces (not the closing one) if no good die move
             can_build_wonder && !build_is_final_close && die.is_none()
         };
 
@@ -188,8 +227,17 @@ impl Strategy for Builder {
         if let Some(a) = die {
             return a;
         }
-        // Fallback: build wonder if that's all we can do (even if it closes),
-        // but only in last round; otherwise take 3 coins.
+        // Never pass unless absolutely necessary. Try, in order:
+        //  (1) build a non-closing wonder space even if a bit costly,
+        //  (2) any affordable mark at all (cheapest useful),
+        //  (3) in last round, close wonder,
+        //  (4) only then take 3 coins.
+        if !ctx.is_last_round && can_build_wonder && !build_is_final_close {
+            return Action::BuildWonder;
+        }
+        if let Some(a) = any_affordable_die(ctx) {
+            return a;
+        }
         if ctx.is_last_round && can_build_wonder {
             return Action::BuildWonder;
         }
@@ -197,11 +245,15 @@ impl Strategy for Builder {
     }
 
     fn choose_bonus(&mut self, ctx: &Ctx) -> Option<BonusChoice> {
-        // Builder: prefer a 2nd die to keep scoring; take coins if poor.
         if ctx.me.coins < 3 {
             return Some(BonusChoice::SevenCoins);
         }
-        // Prefer free-color if it can score blue/red points; else 2nd die.
+        // In the end burst (last round, or we've decided to finish), prefer the
+        // dice-independent free-of-choice so the cascade doesn't depend on the
+        // roll — this is Builder's signature closing move.
+        if ctx.is_last_round || ctx.opp_completed >= 2 {
+            return Some(BonusChoice::FreeColor);
+        }
         Some(BonusChoice::SecondDie)
     }
 
@@ -326,13 +378,17 @@ impl Rush {
 
 impl Strategy for Rush {
     fn choose_action(&mut self, ctx: &Ctx) -> Action {
-        let can_build_wonder = ctx.me.wonder < 3 && {
-            let ws = ctx.me.board.wonders[ctx.me.wonder as usize];
-            affordable(ctx.me, ws.cost)
+        let res = ctx.me.resource_count();
+        let next_w = ctx.me.wonder as usize;
+        let wonder_closes = ctx.me.wonder == 2;
+        // Gate: don't CLOSE the wonder (cost-6 #3) until we have ~3-4 resources,
+        // so the 7-coin completion bonus isn't eaten by coin-paid resource gaps.
+        let res_ok_for_close = res >= self.res_cap.min(3);
+        let can_build_wonder = next_w < 3 && {
+            let ws = ctx.me.board.wonders[next_w];
+            affordable(ctx.me, ws.cost) && (!wonder_closes || res_ok_for_close)
         };
 
-        // Evaluate the best die move AND whether it is a primary (yellow/red)
-        // target or merely a blue fallback.
         let best = best_die_scored(ctx, |c, r, _p| self.value(ctx, c, r));
         let die_is_primary = best
             .as_ref()
@@ -356,9 +412,8 @@ impl Strategy for Rush {
         if let Some(a) = die {
             return a;
         }
-        // Early money if nothing else.
-        if ctx.round <= 4 {
-            // try a yellow money face explicitly
+        // Early money if nothing else (build the reserve).
+        if ctx.round <= 5 || ctx.me.coins < self.coin_reserve {
             for (slot, r) in ctx.pool.iter().enumerate() {
                 if r.kind == DieKind::Yellow && (r.face == YEL_MONEY || r.face == YEL_MONEY + 1) {
                     if die_pick_cost(ctx.me, r) <= ctx.me.coins {
@@ -369,6 +424,11 @@ impl Strategy for Rush {
         }
         if can_build_wonder {
             return Action::BuildWonder;
+        }
+        // Never pass unless absolutely necessary: take ANY affordable mark
+        // before resorting to 3 coins.
+        if let Some(a) = any_affordable_die(ctx) {
+            return a;
         }
         Action::TakeThreeCoins
     }

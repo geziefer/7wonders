@@ -5,6 +5,7 @@
 results.json
 *.results.json
 /tmp/
+game_trace*.txt
 
 # Editor / OS cruft
 .DS_Store

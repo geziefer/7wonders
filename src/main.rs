@@ -13,6 +13,7 @@ mod moves;
 mod player;
 mod rng;
 mod strategies;
+mod trace;
 mod turn;
 mod types;
 
@@ -160,6 +161,8 @@ fn main() {
     let mut out = String::from("results.json");
     let mut reset = false;
     let mut matchup = String::from("ab"); // A=Builder vs B=Rush by default
+    let mut trace_mode = false;
+    let mut boards: Option<(usize, usize)> = None; // explicit board ids (1-based)
 
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -168,10 +171,27 @@ fn main() {
             "--seed" => seed = args.next().and_then(|v| v.parse().ok()).unwrap_or(seed),
             "--out" => out = args.next().unwrap_or(out),
             "--match" => matchup = args.next().unwrap_or(matchup),
+            "--trace" => trace_mode = true,
+            "--boards" => {
+                // e.g. "35" => board A=B3, board B=B5
+                if let Some(s) = args.next() {
+                    let cs: Vec<char> = s.chars().collect();
+                    if cs.len() == 2 {
+                        if let (Some(x), Some(y)) =
+                            (cs[0].to_digit(10), cs[1].to_digit(10))
+                        {
+                            boards = Some((x as usize, y as usize));
+                        }
+                    }
+                }
+            }
             "--reset" => reset = true,
             "--help" | "-h" => {
                 println!("sim [--games N] [--seed S] [--out FILE] [--match XY] [--reset]");
+                println!("    [--trace] [--boards IJ]");
                 println!("  XY = two of a(Builder) b(Rush) g(Greedy), e.g. ab, ag, bg");
+                println!("  --trace: play ONE game with full per-round detail");
+                println!("  --boards IJ: fix board ids 1-7, e.g. 35 = A:B3 vs B:B5");
                 return;
             }
             _ => {}
@@ -179,6 +199,36 @@ fn main() {
     }
     let tag_a = matchup.chars().next().unwrap_or('a');
     let tag_b = matchup.chars().nth(1).unwrap_or('b');
+
+    // ---------- trace mode: single detailed game ----------
+    if trace_mode {
+        let mut rng = Rng::seed_from_u64(seed);
+        let (ia, ib) = match boards {
+            Some((i, j)) if (1..=7).contains(&i) && (1..=7).contains(&j) && i != j => {
+                (i - 1, j - 1)
+            }
+            _ => {
+                let ia = rng.below(7) as usize;
+                let mut ib = rng.below(7) as usize;
+                while ib == ia {
+                    ib = rng.below(7) as usize;
+                }
+                (ia, ib)
+            }
+        };
+        let mut a = make_strategy(tag_a);
+        let mut b = make_strategy(tag_b);
+        trace::run_trace(
+            a.as_mut(),
+            b.as_mut(),
+            strat_name(tag_a),
+            strat_name(tag_b),
+            BOARDS[ia],
+            BOARDS[ib],
+            seed,
+        );
+        return;
+    }
 
     // --- load or init stats ---
     let mut stats = if !reset {
