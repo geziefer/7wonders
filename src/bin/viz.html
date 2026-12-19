@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>7 Wonders Dice – game viewer</title>
+<style>
+  :root {
+    --red:#c0392b; --blue:#2f6fd0; --yellow:#e2b33a; --green:#3a9a47;
+    --purple:#7b4bb2; --white:#dedede; --black:#333; --grey:#8f8f8f; --wonder:#cfb57a;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, Helvetica, Arial, sans-serif; margin: 0; background:#f2efe8; color:#222; }
+  header { display:flex; align-items:center; gap:16px; padding:8px 16px; background:#2c2c2c; color:#fff; }
+  header h1 { font-size:16px; margin:0; font-weight:600; }
+  header .move { font-size:18px; font-weight:700; }
+  header button { padding:4px 10px; }
+  header .hint { opacity:.7; font-size:12px; margin-left:auto; }
+  #notes { padding:4px 16px; min-height:24px; font-weight:600; color:#8a1c1c; }
+
+  /* dice */
+  #dice { display:flex; gap:10px; padding:6px 16px; }
+  .comp { flex:1; background:#e5dfd2; border-radius:6px; padding:6px; min-height:74px; }
+  .comp h3 { margin:0 0 4px; font-size:12px; color:#555; }
+  .comp .row { display:flex; gap:6px; flex-wrap:wrap; }
+  .die { width:58px; height:52px; border-radius:8px; display:flex; flex-direction:column; align-items:center;
+         justify-content:center; font-size:13px; font-weight:700; color:#fff; position:relative; border:2px solid rgba(0,0,0,.2); }
+  .die small { font-size:9px; font-weight:400; opacity:.85; }
+  .die .badges { position:absolute; bottom:-9px; display:flex; gap:2px; }
+  .badge { font-size:9px; padding:1px 4px; border-radius:6px; background:#111; color:#fff; font-weight:700; }
+  .badge.opp { background:#fff; color:#111; border:1px solid #111; }
+  .k-grey{background:var(--grey)} .k-red{background:var(--red)} .k-blue{background:var(--blue)}
+  .k-yellow{background:var(--yellow);color:#222} .k-green{background:var(--green)} .k-purple{background:var(--purple)}
+  .k-black{background:var(--black)} .k-white{background:#f7f7f7;color:#222}
+
+  /* boards */
+  #boards { display:flex; gap:14px; padding:6px 16px; flex-wrap:wrap; }
+  .board { flex:1; min-width:600px; background:#faf7f0; border-radius:10px; padding:8px; border:2px solid #bbb; }
+  .board.me { border-color:#111; }
+  .bhead { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:6px; }
+  .bhead .name { font-weight:700; font-size:15px; }
+  .bhead .score { font-size:15px; }
+  .access { font-size:11px; color:#555; }
+  .top, .bottom { display:flex; gap:6px; }
+  .mid { display:grid; grid-template-columns: 74px 1.25fr 1fr 1.25fr 74px; gap:6px; margin:6px 0; }
+  .area { border-radius:8px; padding:5px; position:relative; }
+  .area h4 { margin:0 0 4px; font-size:10px; text-transform:uppercase; letter-spacing:.5px; opacity:.85; }
+  .area.done::after { content:"✔ complete"; position:absolute; top:4px; right:6px; font-size:9px; font-weight:700; }
+  .a-red.done::after { position:static; display:block; margin-bottom:3px; }
+  .a-red{background:#e9b8b1} .a-blue{background:#b8cdee} .a-yellow{background:#f3dfa4} .a-green{background:#b9dcb9}
+  .a-purple{background:#d3c1ea} .a-white{background:#eeeeee} .a-wonder{background:#ecdcb4} .a-grey{background:#d6d6d6}
+  .a-coins{background:#f6e7a8} .a-extra{background:#e2e2e2}
+  .spots { display:flex; gap:4px; flex-wrap:wrap; }
+  .col { display:flex; flex-direction:column; gap:4px; align-items:center; }
+  .spot { width:52px; min-height:40px; background:#fff; border:1px solid #999; border-radius:5px; font-size:10px;
+          display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; line-height:1.15; text-align:center; }
+  .spot .c { position:absolute; top:1px; left:3px; font-size:8px; color:#777; }
+  .spot.on { background:#555; color:#fff; border-color:#222; }
+  .spot.on .c { color:#ccc; }
+  .spot.on::after { content:"✕"; position:absolute; font-size:30px; color:rgba(255,255,255,.35); }
+  .spot.new { outline:3px solid #ff2d55; outline-offset:1px; }
+  .spot.void { visibility:hidden; }
+  .spot.bonus { border-style:dashed; }
+  .bluegrid { display:grid; grid-template-columns: 22px repeat(3, 52px); gap:4px; align-items:center; }
+  .lbl { font-size:9px; color:#335; text-align:center; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; border:1px solid #0004; vertical-align:middle; }
+  .d-red{background:var(--red)} .d-blue{background:var(--blue)} .d-yellow{background:var(--yellow)} .d-green{background:var(--green)}
+  .grow { display:flex; gap:4px; margin-bottom:4px; }
+  .coins { font-size:30px; font-weight:800; text-align:center; padding-top:6px; }
+  .bottom .a-grey { flex:2.2 } .bottom .a-coins { flex:1 } .bottom .a-extra { flex:1.6 }
+  .top .a-wonder { flex:1.3 } .top .a-purple { flex:1.1 } .top .info { flex:.8; font-size:11px; color:#555; padding:4px; }
+  .top .a-white { flex:1.5 }
+
+  /* log */
+  #log { margin:6px 16px 16px; background:#fff; border-radius:8px; border:1px solid #ccc; height:240px; overflow-y:auto;
+         font-family: Menlo, monospace; font-size:12px; padding:6px 10px; }
+  #log .r { padding:3px 0; border-bottom:1px solid #eee; }
+  #log .r.cur { background:#fff4c2; }
+  #log .who { font-weight:700; }
+  #log .note { color:#8a1c1c; font-weight:700; }
+
+  /* start dialog / result */
+  #start { position:fixed; inset:0; background:#000a; display:flex; align-items:center; justify-content:center; }
+  #start .box { background:#fff; padding:24px; border-radius:10px; min-width:340px; }
+  #start label { display:block; margin:10px 0 4px; font-weight:600; }
+  #start select, #start input { width:100%; padding:6px; font-size:14px; }
+  #start button { margin-top:16px; width:100%; padding:8px; font-size:15px; }
+  #result { margin:6px 16px; padding:10px; background:#fff; border-radius:8px; border:2px solid #111; display:none; }
+  #result table { border-collapse:collapse; } #result td, #result th { padding:2px 10px; text-align:right; }
+</style>
+</head>
+<body>
+<header>
+  <h1>7 Wonders Dice</h1>
+  <span class="move" id="move">–</span>
+  <button id="prev">◀ prev</button><button id="next">next ▶</button>
+  <button id="newgame">new game</button>
+  <span id="seedinfo"></span>
+  <span class="hint">→ / Space: next move · ←: back · Home / End</span>
+</header>
+<div id="notes"></div>
+<div id="dice"></div>
+<div id="boards"></div>
+<div id="result"></div>
+<div id="log"></div>
+
+<div id="start">
+  <div class="box">
+    <h2 style="margin-top:0">New game</h2>
+    <label>My strategy</label>
+    <select id="sa"><option value="b">Rush</option><option value="a">Builder</option><option value="g">Greedy</option></select>
+    <label>Opponent strategy</label>
+    <select id="sb"><option value="a">Builder</option><option value="b">Rush</option><option value="g">Greedy</option></select>
+    <label>Seed (empty = random)</label>
+    <input id="seed" placeholder="random">
+    <button id="go">Start</button>
+  </div>
+</div>
+
+<script>
+const BLUE_COST = [1,3,4,2,3,6,4,5], BLUE_PTS = [3,4,5,4,4,5,5,5];
+const ATK_COST = [2,3,5,6], ATK_PTS = [3,4,5,6];
+const DEF = [[3,4],[2,5]]; // [left, right] cost = points
+const YEL = [ // [label, cost]
+  ["+7 💰",1],["free res",2],["die −1",5], ["★💰/res",3],["★💰/yel",4],["2★💰/won",6]];
+const PURPLE = [[4,5],[5,6],[6,7]]; // [cost, points]
+const COLORS = ["red","blue","yellow","green"];
+let G = null, step = 0;
+
+const $ = id => document.getElementById(id);
+const dot = c => `<span class="dot d-${c}"></span>`;
+
+function spot(now, before, html, cost, extra="") {
+  const cls = ["spot", extra, now ? "on" : "", now && !before ? "new" : ""].join(" ");
+  const c = cost === null || cost === undefined ? "" : `<span class="c">${cost}</span>`;
+  return `<div class="${cls}">${c}${html}</div>`;
+}
+
+function state(pi, s) { return s === 0 ? G.initial[pi] : G.rounds[s-1].players[pi].state; }
+
+function redCol(st, pv, side, title) {
+  let h = `<div class="area a-red ${st.done[side] ? "done" : ""}"><h4>${title}</h4><div class="col">`;
+  for (let i = 3; i >= 0; i--) {
+    const on = st.ra[side] > i, was = pv.ra[side] > i;
+    const pts = on ? st.rl[side][i] : ATK_PTS[i];
+    h += spot(on, was, `⚔<br>${pts}★`, ATK_COST[i]);
+  }
+  h += `<div class="lbl">defense</div>`;
+  for (let i = 1; i >= 0; i--) {
+    h += spot(st.rd[side] > i, pv.rd[side] > i, `🛡<br>${DEF[side][i]}★`, DEF[side][i]);
+  }
+  return h + `</div></div>`;
+}
+
+function blueArea(st, pv) {
+  let h = `<div class="area a-blue ${st.done[2] ? "done" : ""}"><h4>Blue</h4><div class="bluegrid"><div></div>`;
+  for (let x = 0; x < 3; x++) h += `<div class="lbl">col ${x+1}</div>`;
+  for (let y = 0; y < 3; y++) {
+    h += `<div class="lbl">row ${y+1}</div>`;
+    for (let x = 0; x < 3; x++) {
+      if (x === 2 && y === 2) { h += spot(st.bb, pv.bb, `+3★<br><small>1st</small>`, null, "bonus"); continue; }
+      const i = x + 3*y;
+      h += spot(st.blue[i], pv.blue[i], `${BLUE_PTS[i]}★`, BLUE_COST[i]);
+    }
+  }
+  return h + `</div></div>`;
+}
+
+function yellowArea(st, pv) {
+  let h = `<div class="area a-yellow ${st.done[3] ? "done" : ""}"><h4>Yellow</h4>`;
+  for (const [title, from] of [["left", 0], ["right", 3]]) {
+    h += `<div class="lbl" style="text-align:left">${title}</div><div class="spots" style="margin-bottom:4px">`;
+    for (let i = from; i < from + 3; i++) h += spot(st.y[i], pv.y[i], YEL[i][0], YEL[i][1]);
+    h += `</div>`;
+  }
+  return h + `</div>`;
+}
+
+function greenArea(st, pv, b) {
+  const rows = [
+    [[`free<br>${dot(b.free)}`,0], ["3★",3], ["⇒ white",6]],
+    [[`2💰<br>${dot(b.money)}`,1], ["4★",5], ["⇒ purple",5]],
+    [[`die free<br>${dot(b.charge)}`,2], ["5★",3], ["⇒ black",4]],
+  ];
+  let h = `<div class="area a-green ${st.done[4] ? "done" : ""}"><h4>Green</h4>`;
+  rows.forEach((r, ri) => {
+    h += `<div class="grow"><div class="lbl" style="width:22px;align-self:center">r${ri+1}</div>`;
+    r.forEach(([html, cost], ci) => h += spot(st.g[ri][ci], pv.g[ri][ci], html, cost));
+    h += `</div>`;
+  });
+  return h + `</div>`;
+}
+
+function topRow(st, pv, b) {
+  let w = `<div class="area a-wonder ${st.done[7] ? "done" : ""}"><h4>Wonder</h4><div class="spots">`;
+  b.wonders.forEach((ws, i) => {
+    const txt = (ws.points ? `${ws.points}★` : "") + (ws.effect ? `<br><small>${ws.effect}</small>` : "");
+    w += spot(st.w > i, pv.w > i, txt || "–", ws.cost);
+  });
+  w += `</div></div>`;
+  let p = `<div class="area a-purple ${st.done[5] ? "done" : ""}"><h4>Purple</h4><div class="spots">`;
+  PURPLE.forEach(([cost, pts], i) => p += spot(st.p > i, pv.p > i, `${pts}★`, cost));
+  p += `</div></div>`;
+  const acc = ["white","purple","black"].filter((_, i) => st.can[i]);
+  const info = `<div class="info">special dice usable:<br><b>${acc.length ? acc.join(", ") : "none"}</b></div>`;
+  let wh = `<div class="area a-white ${st.done[6] ? "done" : ""}"><h4>White</h4><div class="spots">`;
+  COLORS.forEach((c, i) => wh += spot(st.wc[i], pv.wc[i], `2× ${dot(c)}`, 0));
+  for (let i = 0; i < 2; i++) wh += spot(st.wm > i, pv.wm > i, "×★", 0);
+  wh += `</div></div>`;
+  return `<div class="top">${w}${p}${info}${wh}</div>`;
+}
+
+function bottomRow(st, pv, b) {
+  let r = `<div class="area a-grey"><h4>Resources</h4><div class="spots">`;
+  for (let i = 0; i < 6; i++) r += spot(st.res[i], pv.res[i], `R${i+1}`, b.res[i]);
+  r += `</div></div>`;
+  const delta = st.coins - pv.coins;
+  const c = `<div class="area a-coins"><h4>Coins</h4><div class="coins">${st.coins}
+    <small style="font-size:12px">${delta ? (delta > 0 ? "+" : "") + delta : ""}</small></div></div>`;
+  // bonus order on the board: 2nd die, free-of-choice, 7 coins (bt index 2, 1, 0)
+  let e = `<div class="area a-extra"><h4>Extra moves</h4><div class="spots">`;
+  [[2,"🎲<br>2nd die"],[1,"🎨<br>free choice"],[0,"+7 💰"]].forEach(([i, t]) => e += spot(st.bt[i], pv.bt[i], t, null));
+  e += `</div></div>`;
+  return `<div class="bottom">${r}${c}${e}</div>`;
+}
+
+function board(pi) {
+  const st = state(pi, step), pv = state(pi, Math.max(0, step - 1));
+  const b = G.players[pi].board, who = pi === 0 ? "Me" : "Opponent";
+  return `<div class="board ${pi === 0 ? "me" : ""}">
+    <div class="bhead"><span class="name">${who}: ${G.players[pi].name} <span class="access">(board B${b.id})</span></span>
+      <span class="score">score <b>${st.score}</b> · coins <b>${st.coins}</b></span></div>
+    ${topRow(st, pv, b)}
+    <div class="mid">${redCol(st, pv, 0, "Red L")}${blueArea(st, pv)}${yellowArea(st, pv)}${greenArea(st, pv, b)}${redCol(st, pv, 1, "Red R")}</div>
+    ${bottomRow(st, pv, b)}
+  </div>`;
+}
+
+function faceText(d) {
+  const m = {"atk-L":"⚔ L","atk-R":"⚔ R","def":"🛡","money+7":"+7💰","left":"◀ left","right":"right ▶","mult":"×★","joker":"joker"};
+  return m[d.face] || d.face.replace("cmp:", "≷ ");
+}
+
+function diceRow() {
+  if (step === 0) return `<div class="comp" style="flex:4"><h3>Dice</h3>Press → to roll the first round.</div>`;
+  const r = G.rounds[step-1];
+  let h = "";
+  for (let c = 0; c < 4; c++) {
+    h += `<div class="comp"><h3>cost ${c}</h3><div class="row">`;
+    r.pool.forEach((d, i) => {
+      if (d.cost !== c) return;
+      const badges = [0,1].flatMap(pi => r.players[pi].slots.filter(s => s === i).map(() =>
+        `<span class="badge ${pi ? "opp" : ""}">${pi ? "OPP" : "ME"}</span>`)).join("");
+      h += `<div class="die k-${d.kind}">${faceText(d)}<small>${d.kind}</small><div class="badges">${badges}</div></div>`;
+    });
+    h += `</div></div>`;
+  }
+  return h;
+}
+
+function logHtml() {
+  let h = "";
+  for (let s = 1; s <= step; s++) {
+    const r = G.rounds[s-1];
+    h += `<div class="r ${s === step ? "cur" : ""}"><b>#${r.round}</b>${r.final ? " [FINAL ROUND]" : ""}`;
+    r.players.forEach((t, pi) => {
+      h += `<br>&nbsp;<span class="who">${pi ? "Opp" : "Me "} (${G.players[pi].name}):</span> ${t.log.join(" · ") || "–"}
+        <br>&nbsp;&nbsp;&nbsp;marked: ${t.marked} | coins ${t.coins0}→${t.coins1} | score ${t.score0}→${t.state.score}`;
+    });
+    r.notes.forEach(n => h += `<br>&nbsp;<span class="note">${n}</span>`);
+    h += `</div>`;
+  }
+  return h || "<i>Game log appears here.</i>";
+}
+
+function resultHtml() {
+  if (step !== G.rounds.length) return "";
+  const names = ["red","blue","yellow","green","purple","white","wonder"];
+  const a = state(0, step), b = state(1, step);
+  const win = G.winner === "draw" ? "Draw" : (G.winner === "me" ? "Me" : "Opponent") + " wins";
+  let t = `<b>Game over after ${G.rounds.length} rounds — ${win}</b><table><tr><th></th><th>Me</th><th>Opp</th></tr>`;
+  names.forEach((n, i) => t += `<tr><td style="text-align:left">${n}</td><td>${a.bd[i]}</td><td>${b.bd[i]}</td></tr>`);
+  t += `<tr><th style="text-align:left">total</th><th>${a.score}</th><th>${b.score}</th></tr>
+        <tr><td style="text-align:left">coins</td><td>${a.coins}</td><td>${b.coins}</td></tr></table>`;
+  return t;
+}
+
+function render() {
+  if (!G) return;
+  $("move").textContent = step === 0 ? "start" : `move ${step} / ${G.rounds.length}`;
+  $("notes").textContent = step ? G.rounds[step-1].notes.join(" · ") + (G.rounds[step-1].final ? "  FINAL ROUND" : "") : "";
+  $("dice").innerHTML = diceRow();
+  $("boards").innerHTML = board(0) + board(1);
+  const res = resultHtml();
+  $("result").style.display = res ? "block" : "none";
+  $("result").innerHTML = res;
+  const log = $("log");
+  log.innerHTML = logHtml();
+  log.scrollTop = log.scrollHeight;
+}
+
+function go(d) {
+  if (!G) return;
+  step = Math.min(G.rounds.length, Math.max(0, d));
+  render();
+}
+
+async function start() {
+  const seed = $("seed").value.trim();
+  const url = `/game?a=${$("sa").value}&b=${$("sb").value}` + (seed ? `&seed=${encodeURIComponent(seed)}` : "");
+  G = await (await fetch(url)).json();
+  step = 0;
+  $("seedinfo").textContent = `seed ${G.seed} · ${G.players[0].name} (B${G.players[0].board.id}) vs ${G.players[1].name} (B${G.players[1].board.id})`;
+  $("start").style.display = "none";
+  render();
+}
+
+$("go").onclick = start;
+// Direct link: /?a=a&b=b&seed=42&step=5 starts that game at that move.
+(async () => {
+  const q = new URLSearchParams(location.search);
+  if (!q.has("seed")) return;
+  if (q.get("a")) $("sa").value = q.get("a");
+  if (q.get("b")) $("sb").value = q.get("b");
+  $("seed").value = q.get("seed");
+  await start();
+  go(parseInt(q.get("step") || "0", 10));
+})();
+$("newgame").onclick = () => { $("start").style.display = "flex"; };
+$("next").onclick = () => go(step + 1);
+$("prev").onclick = () => go(step - 1);
+document.addEventListener("keydown", e => {
+  if ($("start").style.display !== "none") { if (e.key === "Enter") start(); return; }
+  if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); go(step + 1); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); go(step - 1); }
+  else if (e.key === "Home") go(0);
+  else if (e.key === "End") go(G.rounds.length);
+});
+</script>
+</body>
+</html>

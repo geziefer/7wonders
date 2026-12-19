@@ -3,9 +3,19 @@ name = "sevenwonders_dice"
 version = "0.1.0"
 edition = "2021"
 
+[lib]
+name = "sevenwonders_dice"
+path = "src/lib.rs"
+
+# Batch simulation (many games, statistics) and text trace.
 [[bin]]
 name = "sim"
 path = "src/main.rs"
+
+# Graphical single-game viewer in the browser.
+[[bin]]
+name = "viz"
+path = "src/bin/viz.rs"
 
 [profile.release]
 opt-level = 3

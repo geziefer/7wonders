@@ -23,7 +23,7 @@ pub struct GameResult {
 }
 
 /// Roll the 7 active dice. `active` is the current kind of each pool slot.
-fn roll(active: &[DieKind; 7], rng: &mut Rng) -> Vec<Rolled> {
+pub fn roll(active: &[DieKind; 7], rng: &mut Rng) -> Vec<Rolled> {
     active
         .iter()
         .map(|&kind| Rolled {
@@ -37,14 +37,14 @@ fn roll(active: &[DieKind; 7], rng: &mut Rng) -> Vec<Rolled> {
 /// Apply any pending global special-die activations: if either player has newly
 /// gained a can_* entitlement and the corresponding grey slot still exists,
 /// swap the first remaining grey slot for the special die.
-fn apply_activations(active: &mut [DieKind; 7], pa: &Player, pb: &Player) {
+pub fn apply_activations(active: &mut [DieKind; 7], pa: &Player, pb: &Player) {
     let want_white = pa.can_white || pb.can_white;
     let want_purple = pa.can_purple || pb.can_purple;
     let want_black = pa.can_black || pb.can_black;
 
     let has = |k: DieKind, a: &[DieKind; 7]| a.iter().any(|&x| x == k);
 
-    let mut swap_first_grey = |a: &mut [DieKind; 7], to: DieKind| {
+    let swap_first_grey = |a: &mut [DieKind; 7], to: DieKind| {
         for slot in a.iter_mut() {
             if *slot == DieKind::Grey {
                 *slot = to;

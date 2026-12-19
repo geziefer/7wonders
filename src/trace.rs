@@ -14,7 +14,7 @@ use crate::types::*;
 
 // ---------- human-readable decoders ----------
 
-fn die_kind_name(k: DieKind) -> &'static str {
+pub fn die_kind_name(k: DieKind) -> &'static str {
     match k {
         DieKind::Grey => "grey",
         DieKind::Red => "red",
@@ -28,7 +28,7 @@ fn die_kind_name(k: DieKind) -> &'static str {
 }
 
 /// Decode a rolled face into a readable label.
-fn face_label(r: &Rolled) -> String {
+pub fn face_label(r: &Rolled) -> String {
     match r.kind {
         DieKind::Grey => format!("R{}", r.face + 1),
         DieKind::Red => match r.face {
@@ -75,7 +75,7 @@ fn face_label(r: &Rolled) -> String {
     }
 }
 
-fn color_name(c: Color) -> &'static str {
+pub fn color_name(c: Color) -> &'static str {
     match c {
         Color::Red => "red",
         Color::Blue => "blue",
@@ -86,7 +86,7 @@ fn color_name(c: Color) -> &'static str {
 
 /// A compact snapshot of a player's marks for diffing between turns.
 #[derive(Clone, PartialEq)]
-struct Marks {
+pub struct Marks {
     res: [bool; 6],
     red_atk: [u8; 2],
     red_def: [u8; 2],
@@ -102,7 +102,7 @@ struct Marks {
 }
 
 impl Marks {
-    fn of(p: &Player) -> Self {
+    pub fn of(p: &Player) -> Self {
         Marks {
             res: p.res,
             red_atk: p.red_attack,
@@ -121,7 +121,7 @@ impl Marks {
 }
 
 /// Describe what changed between two Marks snapshots (what the player did).
-fn describe_diff(before: &Marks, after: &Marks, coins_gained: i32) -> String {
+pub fn describe_diff(before: &Marks, after: &Marks, coins_gained: i32) -> String {
     let mut parts: Vec<String> = Vec::new();
     for i in 0..6 {
         if !before.res[i] && after.res[i] {
@@ -185,7 +185,7 @@ fn describe_diff(before: &Marks, after: &Marks, coins_gained: i32) -> String {
     }
 }
 
-fn total_marks(m: &Marks) -> u32 {
+pub fn total_marks(m: &Marks) -> u32 {
     let mut n = 0u32;
     n += m.res.iter().filter(|&&b| b).count() as u32;
     n += (m.red_atk[0] + m.red_atk[1] + m.red_def[0] + m.red_def[1]) as u32;

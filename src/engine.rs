@@ -7,7 +7,6 @@
 //! among options during cascades.
 
 use crate::player::*;
-use crate::rng::Rng;
 use crate::types::*;
 
 /// Opponent snapshot frozen at the start of a player's turn.

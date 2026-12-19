@@ -7,39 +7,11 @@
 //! game, accumulating statistics into a JSON results file. Re-running appends
 //! to the existing file (resumable) unless --reset is given.
 
-mod engine;
-mod game;
-mod moves;
-mod player;
-mod rng;
-mod strategies;
-mod trace;
-mod turn;
-mod types;
-
-use engine::Strategy;
-use game::{play_game, GameResult};
-use rng::Rng;
-use strategies::{Builder, Greedy, Rush};
-use types::BOARDS;
-
-fn make_strategy(tag: char) -> Box<dyn Strategy> {
-    match tag {
-        'a' => Box::new(Builder::default()),
-        'b' => Box::new(Rush::default()),
-        'g' => Box::new(Greedy),
-        _ => Box::new(Builder::default()),
-    }
-}
-
-fn strat_name(tag: char) -> &'static str {
-    match tag {
-        'a' => "Builder",
-        'b' => "Rush",
-        'g' => "Greedy",
-        _ => "?",
-    }
-}
+use sevenwonders_dice::game::{play_game, GameResult};
+use sevenwonders_dice::rng::Rng;
+use sevenwonders_dice::trace;
+use sevenwonders_dice::types::BOARDS;
+use sevenwonders_dice::{make_strategy, strat_name};
 
 #[derive(Default)]
 struct Stats {
