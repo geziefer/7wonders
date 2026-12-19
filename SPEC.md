@@ -493,68 +493,50 @@ all bonus-action / cascade choices. Results reflect "this encoding of A vs. this
 encoding of B under these rules," not game-theoretic truth. Policies are kept
 auditable and tweakable.
 
-### 10.1 Strategy A — "Builder" (long game, maximize points)
+### 10.1 Strategy A — "Builder" (long game, many points)
 
-Guiding idea: score points every round to stay ahead or within overtaking range,
-stretch the game out, and win with a large point total (often via a late
-dice-independent cascade).
+- **Wonder:** build spots 1 and 2 early; keep spot 3 for the very last move,
+  where completing the wonder grants a bonus action (free-of-choice preferred,
+  else 2nd die). Near the end, keep the coins needed for spot 3 (cost 6).
+- **Resources:** target 5. The first 2 even if they cost coins; the rest only
+  for free or via the yellow left free-resource space.
+- **Green row 1 (→ white):** fill early; the cost-6 white activation needs ≥3
+  resources, a green die in a cheap compartment (≤1) and ≥1 coin left after.
+- **Green rows 2 and 3:** take the first two spaces (effect + points space);
+  the 2-coin reward is part of that. Purple activation is nice, no priority;
+  black is least important.
+- **White:** use a color face (double move) whenever ≥2 coins remain after
+  paying; multiplier spaces always welcome.
+- **Blue** preferred when cheap (race for the +3); **red** as the points
+  alternative.
+- **Ending:** never completes a 3rd area itself unless the core is done (blue,
+  white active, green points of all rows, yellow right side) and it leads by
+  ≥15 points.
+- **Bonus actions mid-game:** 2nd die if a good die exists, else 7 coins; the
+  free-of-choice is saved for the final cascade.
 
-Policy:
-1. **Early resources** up to a target of **5** (not 6): via grey dice, yellow
-   `free-resource`, board free-of-choice. Prioritized while resource_count < 5
-   and the game is early.
-2. **Coin hygiene:** avoid dropping to a coin level that blocks desirable moves;
-   acquire green `2-money-per-color` early.
-3. **Enable white early:** push green row 1 to completion to activate the white
-   die (extra option, double moves, points).
-4. **Blue focus:** prioritize blue marks (cheap, high-value); aim to be first to
-   complete blue for +3 (35 cell pts + 3 = 38; in 2-player the +3 is effectively
-   a 6-point swing).
-5. **Die choice rule:** when picking a die, **prefer point-scoring spaces over
-   long-term-advantage spaces**.
-6. **Double moves** (white) when worthwhile — skip if the white die sits in a
-   high compartment (e.g. 3) and coins are not comfortable.
-7. **Never close the wonder** until the very end (it is dice-independent, so it
-   is always available as a guaranteed final move).
-8. **Reserve a free-of-choice bonus for the end** so the final burst doesn't
-   depend on the dice roll.
-9. **Don't rush to end:** stay at ≤2 completed areas during normal play. Because
-   the simulator can see the opponent's score, trigger the end-burst when either
-   (a) Builder is comfortably ahead and can finish, or (b) the opponent is about
-   to end (≥2 completed areas) — then cascade wonder-close + reserved
-   free-of-choice / 2nd-die to close multiple areas in one turn.
-10. **Bonus-action preference:** generally take the option that advances points /
-    the burst; take 7 coins when coin-starved.
+### 10.2 Strategy B — "Rush" (quick finish, fewer points)
 
-Wonder note: boards whose wonders grant extra **actions / free-of-choice** (not
-just points) suit Builder better; the pure-points wonder board is least
-preferred (qualitative expectation to verify in results).
+- **Wonder** first and fast; spot 3 waits until ≥3 resources or enough coins.
+  Wonder completion bonus = **7 coins**.
+- **Yellow** quickly: the left 7-money space first, then the free resource;
+  right side valued by net coins gained.
+- **Red:** one side. Start with whatever comes; then concentrate on the side
+  further advanced (tie: the side the opponent's defense reduces less). Attack
+  faces are rarer, so take them when cheap.
+- **Resources:** ~3 at the start if cheap, the 4th via the yellow left side;
+  never more than 4.
+- **Blue** only when neither yellow, red nor wonder fits. **Green ignored.**
+- **Bonus after yellow/red:** 2nd die if a sensible target die is available,
+  else free-of-choice.
+- The yellow +7 money face is taken early or when coins are low.
 
-### 10.2 Strategy B — "Rush" (speed / money / tempo)
+### 10.2a General rules (both)
 
-Guiding idea: finish 3 areas fast (typically wonder + yellow + one red side),
-funded by money, with minimal resources, and trigger the end before the
-opponent's slower engine pays off.
-
-Policy:
-1. **No fixed completion order**; wonder is usually easiest (dice-independent),
-   then yellow, then one red side — greedy-closest among these three targets.
-2. **Yellow money first:** rush yellow (`MONEY` face early, `7money` space,
-   scaling spaces) to fund coin-paid resource gaps.
-3. **Few resources:** cap ~3 (occasionally 4); mark a resource only when it costs
-   **no coin gap** (cost ≤ current resource_count); otherwise skip and pay coins
-   for shortfalls later.
-4. **Red side:** don't care which; chase whichever attack face appears, grab
-   early attacks (ideally before the opponent plays defense), then concentrate
-   the defense and remaining attacks on the faster-advancing side.
-5. **Ignore blue, green, specials (purple/black/white) entirely** — never spend
-   turns activating them or scoring green points.
-6. **7-yellow die face** only in a very early phase (it costs a mark); later,
-   money is expected to arrive by other means, so don't waste moves on it.
-7. **Bonus-action preference:** prefer the **2nd die** (advances a target area)
-   or **7 coins**; **never** take the green option; avoid wasting bonuses.
-8. **Goal:** reach 3 completed areas and trigger end with a modest-but-sufficient
-   point + coin total.
+- **Never take 3 coins** unless nothing else is affordable.
+- **Never spend all coins** (heavy penalty for ending a move at 0); being left
+  with 1–2 is acceptable when necessary.
+- Each bonus action (7 coins / free-of-choice / 2nd die) once per game.
 
 ### 10.3 Experiment design
 

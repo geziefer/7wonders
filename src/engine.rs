@@ -93,9 +93,9 @@ pub trait Strategy {
     /// Choose the primary action for this turn. Must return a legal action.
     fn choose_action(&mut self, ctx: &Ctx) -> Action;
 
-    /// Choose a bonus action after an area completes. Return which bonus to
-    /// spend, or None to decline (declining forfeits nothing but ends chaining).
-    fn choose_bonus(&mut self, ctx: &Ctx) -> Option<BonusChoice>;
+    /// Choose a bonus action after `area` (AREA_*) completes. Each option can be
+    /// used once per game; the engine substitutes an unused one if needed.
+    fn choose_bonus(&mut self, ctx: &Ctx, area: usize) -> Option<BonusChoice>;
 
     /// When a free-of-choice mark in one of `colors` is granted (wonder/green/
     /// bonus), pick a concrete color + space, or None to fizzle.
@@ -111,11 +111,26 @@ pub trait Strategy {
     fn choose_free_resource(&mut self, ctx: &Ctx) -> Option<usize>;
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BonusChoice {
     SevenCoins,
     FreeColor, // free-of-choice in any R/B/Y/G
     SecondDie,
+}
+
+impl BonusChoice {
+    pub fn idx(self) -> usize {
+        match self {
+            BonusChoice::SevenCoins => 0,
+            BonusChoice::FreeColor => 1,
+            BonusChoice::SecondDie => 2,
+        }
+    }
+}
+
+/// First option in `prefs` the player has not used yet.
+pub fn pick_unused(p: &Player, prefs: &[BonusChoice]) -> Option<BonusChoice> {
+    prefs.iter().copied().find(|b| !p.bonus_taken[b.idx()])
 }
 
 /// Read-only context handed to the strategy during decisions.

@@ -125,12 +125,14 @@ impl<'a> Turn<'a> {
         target: Target,
     ) -> bool {
         let r = self.pool[slot];
+        let _ = r;
         // Pay pick cost first (die cost must be payable before use).
         if !self.pay_die(me, slot) {
             return false;
         }
+        let fx = FxState::of(me);
         // Resolve the mark based on die kind + target.
-        match target {
+        let did = match target {
             Target::ResourceSlot(s) => me.mark_resource(s),
             Target::RedAttack(side) => me.mark_red_attack(side, &self.snap_opp),
             Target::RedDefense(side) => me.mark_red_defense(side),
@@ -159,7 +161,47 @@ impl<'a> Turn<'a> {
                 me.coins += 7;
                 false
             }
+        };
+        if did {
+            self.space_effects(strat, me, opp, fx);
         }
+        did
+    }
+
+    /// Effects of special spaces that grant a follow-up action: green row1
+    /// space1 (free-of-choice in the board's free color) and the yellow
+    /// free-resource space. Called after any mark that may have set them.
+    fn space_effects(&self, strat: &mut dyn Strategy, me: &mut Player, opp: &Player, before: FxState) {
+        if !before.green_free && me.green[0][0] {
+            let col = me.board.free_color;
+            self.grant_free_choice(strat, me, opp, &[col]);
+        }
+        if !before.yellow_free_res && me.yellow[YEL_FREE_RES] {
+            let slot = {
+                let ctx = self.ctx(me, opp);
+                strat.choose_free_resource(&ctx)
+            };
+            if let Some(s) = slot {
+                me.mark_resource(s);
+            }
+        }
+    }
+
+    /// Mark in a color area (free-of-choice / double move) incl. space effects.
+    fn mark_color_area_fx(
+        &self,
+        strat: &mut dyn Strategy,
+        me: &mut Player,
+        opp: &Player,
+        col: Color,
+        ct: ColorTarget,
+    ) -> bool {
+        let fx = FxState::of(me);
+        let did = self.mark_color_area(me, col, ct);
+        if did {
+            self.space_effects(strat, me, opp, fx);
+        }
+        did
     }
 
     fn do_purple(&self, me: &mut Player) -> bool {
@@ -217,7 +259,7 @@ impl<'a> Turn<'a> {
             strat.choose_free_choice(&ctx, colors)
         };
         if let Some((col, ct)) = choice {
-            let did = self.mark_color_area(me, col, ct);
+            let did = self.mark_color_area_fx(strat, me, opp, col, ct);
             if did {
                 self.resolve_completions(strat, me, opp);
             }
@@ -239,7 +281,7 @@ impl<'a> Turn<'a> {
             };
             match choice {
                 Some((col, ct)) if col == color => {
-                    let did = self.mark_color_area(me, col, ct);
+                    let did = self.mark_color_area_fx(strat, me, opp, col, ct);
                     if did {
                         self.resolve_completions(strat, me, opp);
                     } else {
@@ -275,13 +317,23 @@ impl<'a> Turn<'a> {
                 continue;
             }
 
-            // Offer a bonus action.
+            // Offer a bonus action; each option only once per game.
             let choice = {
                 let ctx = self.ctx(me, opp);
-                strat.choose_bonus(&ctx)
+                strat.choose_bonus(&ctx, area)
             };
+            let choice = match choice {
+                Some(c) if me.bonus_taken[c.idx()] => pick_unused(
+                    me,
+                    &[BonusChoice::FreeColor, BonusChoice::SecondDie, BonusChoice::SevenCoins],
+                ),
+                c => c,
+            };
+            if let Some(c) = choice {
+                me.bonus_taken[c.idx()] = true;
+            }
             match choice {
-                None => { /* decline; continue scanning for other completions */ }
+                None => { /* decline */ }
                 Some(BonusChoice::SevenCoins) => {
                     me.coins += 7;
                     me.bonus_used += 1;
@@ -303,6 +355,22 @@ impl<'a> Turn<'a> {
                 }
             }
             // loop again to catch cascaded completions
+        }
+    }
+}
+
+/// Flags captured before a mark, to detect newly marked effect spaces.
+#[derive(Clone, Copy)]
+struct FxState {
+    green_free: bool,
+    yellow_free_res: bool,
+}
+
+impl FxState {
+    fn of(p: &Player) -> Self {
+        FxState {
+            green_free: p.green[0][0],
+            yellow_free_res: p.yellow[YEL_FREE_RES],
         }
     }
 }

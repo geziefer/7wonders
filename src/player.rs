@@ -51,6 +51,8 @@ pub struct Player {
 
     // End-game bookkeeping
     pub bonus_used: u8, // 0..=3
+    // Which bonus options were already taken: [7 coins, free-of-choice, 2nd die]
+    pub bonus_taken: [bool; 3],
     // Which countable areas are already completed (fire bonus once).
     // index: 0 redL,1 redR,2 blue,3 yellow,4 green,5 purple,6 white,7 wonder
     pub area_completed: [bool; 8],
@@ -90,6 +92,7 @@ impl Player {
             two_money_color: None,
             free_die_charges: 0,
             bonus_used: 0,
+            bonus_taken: [false; 3],
             area_completed: [false; 8],
         }
     }

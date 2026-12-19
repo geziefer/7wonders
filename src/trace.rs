@@ -98,6 +98,7 @@ struct Marks {
     white_mult: u8,
     wonder: u8,
     bonus_used: u8,
+    bonus_taken: [bool; 3],
 }
 
 impl Marks {
@@ -114,12 +115,13 @@ impl Marks {
             white_mult: p.white_mult,
             wonder: p.wonder,
             bonus_used: p.bonus_used,
+            bonus_taken: p.bonus_taken,
         }
     }
 }
 
 /// Describe what changed between two Marks snapshots (what the player did).
-fn describe_diff(before: &Marks, after: &Marks) -> String {
+fn describe_diff(before: &Marks, after: &Marks, coins_gained: i32) -> String {
     let mut parts: Vec<String> = Vec::new();
     for i in 0..6 {
         if !before.res[i] && after.res[i] {
@@ -169,10 +171,15 @@ fn describe_diff(before: &Marks, after: &Marks) -> String {
         parts.push(format!("wonder #{}", after.wonder));
     }
     if after.bonus_used > before.bonus_used {
-        parts.push(format!("[+{} bonus]", after.bonus_used - before.bonus_used));
+        let names = ["7 coins", "free-of-choice", "2nd die"];
+        let taken: Vec<&str> = (0..3)
+            .filter(|&i| after.bonus_taken[i] && !before.bonus_taken[i])
+            .map(|i| names[i])
+            .collect();
+        parts.push(format!("[bonus: {}]", taken.join(" + ")));
     }
     if parts.is_empty() {
-        "(no mark — 3 coins / wasted)".into()
+        if coins_gained == 7 { "(yellow +7 money face)".into() } else { "(no mark — took 3 coins)".into() }
     } else {
         parts.join(", ")
     }
@@ -269,7 +276,7 @@ pub fn run_trace(
             a_score0,
             pa.score(),
             n_a,
-            describe_diff(&a_before_marks, &a_after_marks)
+            describe_diff(&a_before_marks, &a_after_marks, pa.coins - a_coins0)
         );
 
         // ---- Player B ----
@@ -297,7 +304,7 @@ pub fn run_trace(
             b_score0,
             pb.score(),
             n_b,
-            describe_diff(&b_before_marks, &b_after_marks)
+            describe_diff(&b_before_marks, &b_after_marks, pb.coins - b_coins0)
         );
 
         // blue first-completer +3
